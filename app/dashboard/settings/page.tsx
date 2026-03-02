@@ -1,0 +1,186 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useAppStore } from "@/lib/store";
+import {
+  User,
+  Moon,
+  Sun,
+  Monitor,
+  Camera,
+  Loader2,
+  Check,
+} from "lucide-react";
+
+export default function SettingsPage() {
+  const { profile, setProfile, theme, setTheme } = useAppStore();
+  const [fullName, setFullName] = useState(profile?.full_name ?? "");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (profile) setFullName(profile.full_name);
+  }, [profile]);
+
+  async function handleSave() {
+    setSaving(true);
+    setSaved(false);
+
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: fullName, theme }),
+      });
+      const data = await res.json();
+      if (data.profile) {
+        setProfile(data.profile);
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      }
+    } catch {
+      // handle
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const themeOptions = [
+    { value: "light" as const, label: "Claro", icon: Sun },
+    { value: "dark" as const, label: "Oscuro", icon: Moon },
+    { value: "system" as const, label: "Sistema", icon: Monitor },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          Ajustes
+        </h1>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Personaliza tu experiencia en MoodSync.
+        </p>
+      </div>
+
+      {/* Profile */}
+      <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
+        <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Perfil
+        </h2>
+
+        <div className="mb-6 flex items-center gap-4">
+          <div className="relative">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-rose-400 text-2xl font-bold text-white">
+              {profile?.avatar_url &&
+              profile.avatar_url.startsWith("https://") ? (
+                <img
+                  src={profile.avatar_url}
+                  alt="Avatar"
+                  className="h-full w-full rounded-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                profile?.full_name?.charAt(0)?.toUpperCase() ?? "U"
+              )}
+            </div>
+            <button className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md dark:bg-gray-700">
+              <Camera className="h-4 w-4 text-gray-500" />
+            </button>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-900 dark:text-white">
+              Foto de perfil
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Haz clic en el icono de cámara para cambiarla
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Nombre
+            </label>
+            <input
+              type="text"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm transition-colors focus:border-violet-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-violet-500 dark:focus:ring-violet-900"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Correo electrónico
+            </label>
+            <input
+              type="email"
+              value={profile?.email ?? ""}
+              disabled
+              className="w-full rounded-xl border border-gray-200 bg-gray-100 px-4 py-3 text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-700/50 dark:text-gray-400"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Theme */}
+      <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
+        <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Apariencia
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {themeOptions.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setTheme(opt.value)}
+              className={`flex items-center gap-3 rounded-xl border p-4 transition-all ${
+                theme === opt.value
+                  ? "border-violet-400 bg-violet-50 dark:border-violet-600 dark:bg-violet-950/30"
+                  : "border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600"
+              }`}
+            >
+              <opt.icon
+                className={`h-5 w-5 ${
+                  theme === opt.value
+                    ? "text-violet-600 dark:text-violet-400"
+                    : "text-gray-400"
+                }`}
+              />
+              <span
+                className={`text-sm font-medium ${
+                  theme === opt.value
+                    ? "text-violet-700 dark:text-violet-300"
+                    : "text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                {opt.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Save */}
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-rose-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-200 transition-all hover:shadow-xl disabled:opacity-50 dark:shadow-violet-900/30"
+      >
+        {saving ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Guardando...
+          </>
+        ) : saved ? (
+          <>
+            <Check className="h-4 w-4" />
+            ¡Guardado!
+          </>
+        ) : (
+          "Guardar cambios"
+        )}
+      </button>
+    </div>
+  );
+}
