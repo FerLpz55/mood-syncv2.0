@@ -5,11 +5,19 @@ import { useAppStore } from "@/lib/store";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useAppStore((s) => s.theme);
+  const language = useAppStore((s) => s.language);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Sync lang attribute
+  useEffect(() => {
+    if (mounted) {
+      document.documentElement.lang = language;
+    }
+  }, [language, mounted]);
 
   useEffect(() => {
     if (!mounted) return;

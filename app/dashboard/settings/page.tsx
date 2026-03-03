@@ -12,10 +12,12 @@ import {
   Check,
   Upload,
   RotateCcw,
+  Globe,
+  ChevronDown,
 } from "lucide-react";
 
 export default function SettingsPage() {
-  const { profile, setProfile, theme, setTheme } = useAppStore();
+  const { profile, setProfile, theme, setTheme, language, setLanguage } = useAppStore();
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -106,6 +108,18 @@ export default function SettingsPage() {
     { value: "light" as const, label: "Claro", icon: Sun },
     { value: "dark" as const, label: "Oscuro", icon: Moon },
     { value: "system" as const, label: "Sistema", icon: Monitor },
+  ];
+
+  const languageOptions = [
+    { value: "es", label: "Español", flag: "🇲🇽" },
+    { value: "en", label: "English", flag: "🇺🇸" },
+    { value: "fr", label: "Français", flag: "🇫🇷" },
+    { value: "pt", label: "Português", flag: "🇧🇷" },
+    { value: "de", label: "Deutsch", flag: "🇩🇪" },
+    { value: "it", label: "Italiano", flag: "🇮🇹" },
+    { value: "ja", label: "日本語", flag: "🇯🇵" },
+    { value: "ko", label: "한국어", flag: "🇰🇷" },
+    { value: "zh", label: "中文", flag: "🇨🇳" },
   ];
 
   return (
@@ -233,6 +247,28 @@ export default function SettingsPage() {
               </span>
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* Language */}
+      <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
+        <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Idioma
+        </h2>
+        <div className="relative">
+          <Globe className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-10 text-sm text-gray-900 transition-colors focus:border-violet-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-violet-500 dark:focus:ring-violet-900"
+          >
+            {languageOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.flag}  {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         </div>
       </div>
 

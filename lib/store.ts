@@ -37,6 +37,10 @@ interface AppState {
   // Onboarding
   onboardingComplete: boolean;
   setOnboardingComplete: (complete: boolean) => void;
+
+  // Language
+  language: string;
+  setLanguage: (language: string) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -85,10 +89,14 @@ export const useAppStore = create<AppState>()(
       // Onboarding
       onboardingComplete: false,
       setOnboardingComplete: (onboardingComplete) => set({ onboardingComplete }),
+
+      // Language
+      language: "es",
+      setLanguage: (language) => set({ language }),
     }),
     {
       name: "moodsync-storage",
-      partialize: (state) => ({ theme: state.theme, onboardingComplete: state.onboardingComplete }),
+      partialize: (state) => ({ theme: state.theme, onboardingComplete: state.onboardingComplete, language: state.language }),
     }
   )
 );
