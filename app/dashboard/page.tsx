@@ -1,10 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/lib/store";
 import { useRouter } from "next/navigation";
-import PatientDashboard from "@/components/dashboard/PatientDashboard";
-import AdminDashboard from "@/components/dashboard/AdminDashboard";
+
+// Lazy load dashboards (AdminDashboard has heavy recharts)
+const PatientDashboard = dynamic(
+  () => import("@/components/dashboard/PatientDashboard"),
+  {
+    loading: () => (
+      <div className="flex items-center justify-center py-20">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
+      </div>
+    ),
+  }
+);
+const AdminDashboard = dynamic(
+  () => import("@/components/dashboard/AdminDashboard"),
+  {
+    loading: () => (
+      <div className="flex items-center justify-center py-20">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
+      </div>
+    ),
+  }
+);
 
 export default function DashboardPage() {
   const profile = useAppStore((s) => s.profile);

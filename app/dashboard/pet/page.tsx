@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   PawPrint,
   Copy,
@@ -9,9 +9,22 @@ import {
   Heart,
   AlertCircle,
   MessageCircle,
-  Loader2,
+  Sparkles,
+  Music,
+  Utensils,
 } from "lucide-react";
 import type { SharedPet } from "@/types";
+
+const PET_FACES: Record<string, string[]> = {
+  happy: ["😸", "😻", "🥰", "😺"],
+  neutral: ["🐱", "😼", "😽"],
+  sad: ["😿", "🙀", "😾"],
+};
+
+function getRandomFace(mood: "happy" | "neutral" | "sad") {
+  const faces = PET_FACES[mood];
+  return faces[Math.floor(Math.random() * faces.length)];
+}
 
 export default function SharedPetPage() {
   const [pet, setPet] = useState<SharedPet | null>(null);
@@ -23,20 +36,75 @@ export default function SharedPetPage() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"none" | "create" | "join">("none");
+  const [petFace, setPetFace] = useState("🐱");
+  const [interacting, setInteracting] = useState(false);
+  const [bounce, setBounce] = useState(false);
+  const [sparkle, setSparkle] = useState(false);
 
-  useEffect(() => {
-    loadPet();
-  }, []);
-
-  async function loadPet() {
+  const loadPet = useCallback(async () => {
     try {
       const res = await fetch("/api/pet");
       const data = await res.json();
       setPet(data.pet);
+      if (data.pet) {
+        const h = data.pet.happiness_percent;
+        const mood = h >= 70 ? "happy" : h >= 40 ? "neutral" : "sad";
+        setPetFace(getRandomFace(mood));
+      }
     } catch {
       // handle
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPet();
+  }, [loadPet]);
+
+  // Periodic face change to make pet "alive"
+  useEffect(() => {
+    if (!pet) return;
+    const interval = setInterval(() => {
+      const h = pet.happiness_percent;
+      const mood = h >= 70 ? "happy" : h >= 40 ? "neutral" : "sad";
+      setPetFace(getRandomFace(mood));
+      setBounce(true);
+      setTimeout(() => setBounce(false), 600);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [pet]);
+
+  async function handleInteract(action: string) {
+    if (interacting) return;
+    setInteracting(true);
+    setSparkle(true);
+    setBounce(true);
+
+    // Visual feedback
+    const happyFaces = ["😻", "🥰", "😸", "😽"];
+    setPetFace(happyFaces[Math.floor(Math.random() * happyFaces.length)]);
+
+    try {
+      await fetch("/api/activities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recommendation_id: null,
+          activity_type: action,
+          completed: true,
+        }),
+      });
+      // Reload pet to get updated happiness
+      await loadPet();
+    } catch {
+      // handle
+    } finally {
+      setTimeout(() => {
+        setInteracting(false);
+        setSparkle(false);
+        setBounce(false);
+      }, 1000);
     }
   }
 
@@ -99,7 +167,6 @@ export default function SharedPetPage() {
   if (pet) {
     const happiness = pet.happiness_percent;
     const isLow = happiness < 30;
-    const petMood = happiness >= 70 ? "😸" : happiness >= 40 ? "🐱" : "😿";
 
     return (
       <div className="space-y-6">
@@ -116,7 +183,25 @@ export default function SharedPetPage() {
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-rose-500 p-1">
           <div className="rounded-[14px] bg-white p-6 dark:bg-gray-800">
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 text-7xl">{petMood}</div>
+              {/* Animated pet face */}
+              <div className="relative mb-4">
+                {sparkle && (
+                  <div className="absolute -inset-4 flex items-center justify-center">
+                    <Sparkles className="absolute -top-2 -left-2 h-5 w-5 animate-ping text-amber-400" />
+                    <Sparkles className="absolute -top-1 right-0 h-4 w-4 animate-ping text-rose-400 delay-75" />
+                    <Sparkles className="absolute bottom-0 -left-1 h-3 w-3 animate-ping text-violet-400 delay-150" />
+                  </div>
+                )}
+                <div
+                  className={`text-8xl transition-transform duration-300 select-none ${
+                    bounce ? "scale-125" : "scale-100"
+                  }`}
+                  style={{ filter: interacting ? "drop-shadow(0 0 20px rgba(168,85,247,0.4))" : "none" }}
+                >
+                  {petFace}
+                </div>
+              </div>
+
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 {pet.name}
               </h2>
@@ -131,7 +216,7 @@ export default function SharedPetPage() {
                 </div>
                 <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${
+                    className={`h-full rounded-full transition-all duration-700 ease-out ${
                       happiness >= 70
                         ? "bg-gradient-to-r from-green-400 to-emerald-500"
                         : happiness >= 40
@@ -143,13 +228,39 @@ export default function SharedPetPage() {
                 </div>
               </div>
 
+              {/* Interactive actions */}
+              <div className="mt-5 flex items-center gap-3">
+                <button
+                  onClick={() => handleInteract("pet_feed")}
+                  disabled={interacting}
+                  className="flex flex-col items-center gap-1 rounded-xl border border-gray-200 px-4 py-3 text-xs font-medium text-gray-600 transition-all hover:border-violet-300 hover:bg-violet-50 active:scale-95 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-violet-600 dark:hover:bg-violet-950/30"
+                >
+                  <Utensils className="h-5 w-5 text-amber-500" />
+                  Alimentar
+                </button>
+                <button
+                  onClick={() => handleInteract("pet_play")}
+                  disabled={interacting}
+                  className="flex flex-col items-center gap-1 rounded-xl border border-gray-200 px-4 py-3 text-xs font-medium text-gray-600 transition-all hover:border-violet-300 hover:bg-violet-50 active:scale-95 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-violet-600 dark:hover:bg-violet-950/30"
+                >
+                  <PawPrint className="h-5 w-5 text-violet-500" />
+                  Jugar
+                </button>
+                <button
+                  onClick={() => handleInteract("pet_music")}
+                  disabled={interacting}
+                  className="flex flex-col items-center gap-1 rounded-xl border border-gray-200 px-4 py-3 text-xs font-medium text-gray-600 transition-all hover:border-violet-300 hover:bg-violet-50 active:scale-95 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-violet-600 dark:hover:bg-violet-950/30"
+                >
+                  <Music className="h-5 w-5 text-rose-500" />
+                  Cantar
+                </button>
+              </div>
+
               {/* Status */}
               <div className="mt-4 flex items-center gap-2">
                 <Heart
                   className={`h-4 w-4 ${
-                    pet.partner_id
-                      ? "text-rose-500"
-                      : "text-gray-400"
+                    pet.partner_id ? "text-rose-500" : "text-gray-400"
                   }`}
                 />
                 <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -171,12 +282,15 @@ export default function SharedPetPage() {
                 ¡Tu mascota está un poco triste!
               </p>
               <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-                Alguien de los dos podría no estar teniendo un buen día.
-                Tal vez sea buen momento para platicar con tu compañero.
+                Intenta interactuar con ella: aliméntala, juega o cántale.
+                También puedes hacer actividades de bienestar para animarla.
               </p>
-              <button className="mt-3 flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-2 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400">
-                <MessageCircle className="h-3.5 w-3.5" />
-                Enviar mensaje a tu compañero
+              <button
+                onClick={() => handleInteract("pet_care")}
+                className="mt-3 flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-2 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400"
+              >
+                <Heart className="h-3.5 w-3.5" />
+                Darle cariño
               </button>
             </div>
           </div>
@@ -214,6 +328,19 @@ export default function SharedPetPage() {
             </div>
           </div>
         )}
+
+        {/* Tips */}
+        <div className="rounded-2xl bg-violet-50 p-5 dark:bg-violet-950/20">
+          <h3 className="mb-2 text-sm font-semibold text-violet-800 dark:text-violet-300">
+            💡 Tips para mantener feliz a {pet.name}
+          </h3>
+          <ul className="space-y-1.5 text-xs text-violet-700 dark:text-violet-400">
+            <li>• Haz check-ins emocionales regularmente</li>
+            <li>• Completa actividades de bienestar</li>
+            <li>• Interactúa con tu mascota: aliméntala, juega y cántale</li>
+            {pet.partner_id && <li>• Tu compañero también puede ayudar ❤️</li>}
+          </ul>
+        </div>
       </div>
     );
   }
@@ -231,7 +358,7 @@ export default function SharedPetPage() {
       </div>
 
       <div className="flex flex-col items-center rounded-2xl bg-white py-12 dark:bg-gray-800">
-        <PawPrint className="mb-4 h-16 w-16 text-violet-300" />
+        <div className="mb-4 text-7xl animate-bounce">🐱</div>
         <h2 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
           ¿Listo para empezar?
         </h2>

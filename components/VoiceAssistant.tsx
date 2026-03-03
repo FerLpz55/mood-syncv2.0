@@ -148,7 +148,7 @@ export default function VoiceAssistant() {
   // Floating button when closed
   if (!isOpen) {
     return (
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2">
+      <div className="fixed bottom-6 right-6 z-50 hidden lg:flex flex-col items-end gap-2">
         {/* Intro tooltip */}
         {showIntro && (
           <div className="animate-fade-in max-w-[240px] rounded-2xl bg-white p-4 shadow-xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
@@ -179,7 +179,7 @@ export default function VoiceAssistant() {
   // Minimized
   if (isMinimized) {
     return (
-      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
+      <div className="fixed bottom-6 right-6 z-50 hidden lg:flex items-center gap-2">
         <div className="flex items-center gap-2 rounded-full bg-white py-2 pl-4 pr-2 shadow-xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
           <Bot className="h-4 w-4 text-violet-500" />
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Asistente</span>
@@ -203,7 +203,7 @@ export default function VoiceAssistant() {
 
   // Full chat
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex w-[360px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700 max-h-[500px]">
+    <div className="fixed bottom-6 right-6 z-50 hidden lg:flex w-[360px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700 max-h-[500px]">
       {/* Header */}
       <div className="flex items-center justify-between bg-gradient-to-r from-violet-500 to-rose-500 px-4 py-3 text-white">
         <div className="flex items-center gap-2">

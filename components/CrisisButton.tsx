@@ -17,8 +17,8 @@ export function CrisisButton() {
 
   return (
     <>
-      {/* Fixed bottom-right, to the left of VoiceAssistant FAB */}
-      <div className="fixed bottom-6 right-20 z-50">
+      {/* Fixed bottom-left on all screens */}
+      <div className="fixed bottom-6 left-70 z-50">
         {expanded ? (
           <div className="w-72 rounded-2xl bg-white p-4 shadow-2xl border border-gray-200 dark:bg-gray-800 dark:border-gray-700">
             <div className="flex items-center justify-between mb-3">

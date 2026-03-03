@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import { useAppStore } from "@/lib/store";
 import Sidebar from "@/components/layout/Sidebar";
-import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
-import VoiceAssistant from "@/components/VoiceAssistant";
 import { CrisisButton } from "@/components/CrisisButton";
 import type { Profile } from "@/types";
+
+// Lazy load heavy components
+const OnboardingFlow = dynamic(
+  () => import("@/components/onboarding/OnboardingFlow"),
+  { ssr: false }
+);
+const VoiceAssistant = dynamic(
+  () => import("@/components/VoiceAssistant"),
+  { ssr: false }
+);
 
 export default function DashboardLayout({
   children,
