@@ -1,12 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SharedPet } from "@/types";
 import { nanoid } from "@/lib/utils";
 
 export async function createSharedPet(
   userId: string,
-  petName: string
+  petName: string,
+  client?: SupabaseClient
 ): Promise<SharedPet> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
   const inviteCode = nanoid(8);
 
   const { data, error } = await supabase
@@ -29,9 +31,10 @@ export async function createSharedPet(
 
 export async function joinSharedPet(
   userId: string,
-  inviteCode: string
+  inviteCode: string,
+  client?: SupabaseClient
 ): Promise<SharedPet> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
 
   // Find the pet by invite code
   const { data: pet, error: findError } = await supabase
@@ -61,9 +64,10 @@ export async function joinSharedPet(
 }
 
 export async function getUserSharedPet(
-  userId: string
+  userId: string,
+  client?: SupabaseClient
 ): Promise<SharedPet | null> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
 
   const { data, error } = await supabase
     .from("shared_pets")
@@ -75,8 +79,8 @@ export async function getUserSharedPet(
   return data as SharedPet | null;
 }
 
-export async function updatePetHappiness(petId: string): Promise<number> {
-  const supabase = await createClient();
+export async function updatePetHappiness(petId: string, client?: SupabaseClient): Promise<number> {
+  const supabase = client ?? await createClient();
 
   // Get the pet first
   const { data: pet } = await supabase

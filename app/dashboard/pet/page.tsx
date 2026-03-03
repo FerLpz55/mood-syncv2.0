@@ -43,7 +43,7 @@ export default function SharedPetPage() {
 
   const loadPet = useCallback(async () => {
     try {
-      const res = await fetch("/api/pet");
+      const res = await fetch("/api/pet", { credentials: "include" });
       const data = await res.json();
       setPet(data.pet);
       if (data.pet) {
@@ -88,6 +88,7 @@ export default function SharedPetPage() {
     try {
       await fetch("/api/pet", {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
@@ -111,6 +112,7 @@ export default function SharedPetPage() {
     try {
       const res = await fetch("/api/pet", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "create", name: petName }),
       });
@@ -131,6 +133,7 @@ export default function SharedPetPage() {
     try {
       const res = await fetch("/api/pet", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "join", invite_code: inviteCode }),
       });

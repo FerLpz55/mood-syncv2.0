@@ -18,15 +18,18 @@ import {
   MAX_PET_NAME_LENGTH,
 } from "@/lib/validations";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/admin";
 
 export async function GET() {
   return safeHandler(async () => {
     const auth = await requireAuth();
     if (auth.error) return auth.error;
 
-    const pet = await getUserSharedPet(auth.user.userId);
+    const adminClient = createServiceClient();
+    const pet = await getUserSharedPet(auth.user.userId, adminClient);
     if (pet) {
-      const happiness = await updatePetHappiness(pet.id);
+      const adminClient = createServiceClient();
+      const happiness = await updatePetHappiness(pet.id, adminClient);
       return apiSuccess({ pet: { ...pet, happiness_percent: happiness } });
     }
     return apiSuccess({ pet: null });
@@ -36,7 +39,17 @@ export async function GET() {
 export async function POST(request: Request) {
   return safeHandler(async () => {
     const auth = await requireAuth();
+    console.log("[pet.route] requireAuth result:", auth?.user?.userId ? `user=${auth.user.userId}` : auth);
     if (auth.error) return auth.error;
+
+    // Debug: verify the Supabase server client sees the same authenticated user
+    try {
+      const supabaseDebug = await createClient();
+      const serverUserRes = await supabaseDebug.auth.getUser();
+      console.log("[pet.route] supabase.auth.getUser:", serverUserRes?.data?.user?.id ?? null);
+    } catch (e) {
+      console.log("[pet.route] supabase debug getUser failed:", e);
+    }
 
     const body = await parseBody<{
       action?: string;
@@ -53,10 +66,12 @@ export async function POST(request: Request) {
 
       const sanitisedName = sanitiseAndTrim(name as string, MAX_PET_NAME_LENGTH);
       try {
-        const pet = await createSharedPet(auth.user.userId, sanitisedName);
+        const adminClient = createServiceClient();
+        const pet = await createSharedPet(auth.user.userId, sanitisedName, adminClient);
         return apiSuccess({ pet }, 201);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Error al crear mascota";
+        console.error("[pet.route] createSharedPet error:", err);
         return apiError(msg, 500);
       }
     }
@@ -66,7 +81,8 @@ export async function POST(request: Request) {
       if (!cv.valid) return apiError(cv.error!, 400);
 
       try {
-        const pet = await joinSharedPet(auth.user.userId, invite_code as string);
+        const adminClient = createServiceClient();
+        const pet = await joinSharedPet(auth.user.userId, invite_code as string, adminClient);
         return apiSuccess({ pet });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Error al unirse";
@@ -91,13 +107,14 @@ export async function PATCH(request: Request) {
       return apiError("Interacción no válida", 400);
     }
 
-    const pet = await getUserSharedPet(auth.user.userId);
+    const supabase = await createClient();
+    const pet = await getUserSharedPet(auth.user.userId, supabase);
     if (!pet) return apiError("No tienes mascota", 404);
 
     // Increase happiness directly (each interaction +5, max 100)
     const newHappiness = Math.min(100, pet.happiness_percent + 5);
-    const supabase = await createClient();
-    const { error } = await supabase
+    const adminClient = createServiceClient();
+    const { error } = await adminClient
       .from("shared_pets")
       .update({ happiness_percent: newHappiness })
       .eq("id", pet.id);
