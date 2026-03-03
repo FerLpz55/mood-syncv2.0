@@ -33,6 +33,10 @@ interface AppState {
   // Sidebar
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
+
+  // Onboarding
+  onboardingComplete: boolean;
+  setOnboardingComplete: (complete: boolean) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -77,10 +81,14 @@ export const useAppStore = create<AppState>()(
       // Sidebar
       sidebarOpen: false,
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+
+      // Onboarding
+      onboardingComplete: false,
+      setOnboardingComplete: (onboardingComplete) => set({ onboardingComplete }),
     }),
     {
       name: "moodsync-storage",
-      partialize: (state) => ({ theme: state.theme }),
+      partialize: (state) => ({ theme: state.theme, onboardingComplete: state.onboardingComplete }),
     }
   )
 );

@@ -18,13 +18,12 @@ import {
   LogOut,
   Menu,
   X,
-  AlertTriangle,
 } from "lucide-react";
 
 const patientNav = [
   { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
   { href: "/dashboard/checkin", label: "Check-in", icon: MessageSquare },
-  { href: "/dashboard/recommendations", label: "Actividades", icon: Lightbulb },
+  { href: "/dashboard/activities", label: "Actividades", icon: Lightbulb },
   { href: "/dashboard/pet", label: "Mascota", icon: PawPrint },
   { href: "/dashboard/history", label: "Historial", icon: BarChart3 },
   { href: "/dashboard/notifications", label: "Notificaciones", icon: Bell },
@@ -119,18 +118,6 @@ export default function Sidebar() {
               </Link>
             );
           })}
-
-          {/* Crisis Button — only for patients */}
-          {!isAdmin && (
-            <Link
-              href="/dashboard/crisis"
-              onClick={() => setSidebarOpen(false)}
-              className="mt-4 flex items-center gap-3 rounded-xl bg-gradient-to-r from-rose-500 to-red-500 px-3 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:shadow-lg"
-            >
-              <AlertTriangle className="h-5 w-5" />
-              Botón de Crisis
-            </Link>
-          )}
         </nav>
 
         {/* User */}

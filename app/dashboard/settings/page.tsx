@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAppStore } from "@/lib/store";
+import { createClient } from "@/lib/supabase/client";
 import {
-  User,
   Moon,
   Sun,
   Monitor,
   Camera,
   Loader2,
   Check,
+  Upload,
+  RotateCcw,
 } from "lucide-react";
 
 export default function SettingsPage() {
@@ -17,10 +19,61 @@ export default function SettingsPage() {
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (profile) setFullName(profile.full_name);
   }, [profile]);
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !profile) return;
+
+    // Validate file
+    if (!file.type.startsWith("image/")) return;
+    if (file.size > 5 * 1024 * 1024) return; // 5MB max
+
+    setUploading(true);
+    try {
+      const supabase = createClient();
+      const ext = file.name.split(".").pop();
+      const fileName = `${profile.id}/avatar.${ext}`;
+
+      // Upload to Supabase storage
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
+        setUploading(false);
+        return;
+      }
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from("avatars")
+        .getPublicUrl(fileName);
+
+      if (urlData?.publicUrl) {
+        // Update profile with avatar URL
+        const res = await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatar_url: urlData.publicUrl }),
+        });
+        const data = await res.json();
+        if (data.profile) {
+          setProfile(data.profile);
+        }
+      }
+    } catch (err) {
+      console.error("Photo upload failed:", err);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -43,6 +96,10 @@ export default function SettingsPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleResetOnboarding() {
+    useAppStore.getState().setOnboardingComplete(false);
   }
 
   const themeOptions = [
@@ -70,7 +127,7 @@ export default function SettingsPage() {
 
         <div className="mb-6 flex items-center gap-4">
           <div className="relative">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-rose-400 text-2xl font-bold text-white">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-rose-400 text-2xl font-bold text-white overflow-hidden">
               {profile?.avatar_url &&
               profile.avatar_url.startsWith("https://") ? (
                 <img
@@ -83,17 +140,35 @@ export default function SettingsPage() {
                 profile?.full_name?.charAt(0)?.toUpperCase() ?? "U"
               )}
             </div>
-            <button className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md dark:bg-gray-700">
-              <Camera className="h-4 w-4 text-gray-500" />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md dark:bg-gray-700 transition-colors hover:bg-gray-100 dark:hover:bg-gray-600"
+            >
+              {uploading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
+              ) : (
+                <Camera className="h-4 w-4 text-gray-500" />
+              )}
             </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
           </div>
           <div>
             <p className="text-sm font-medium text-gray-900 dark:text-white">
               Foto de perfil
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Haz clic en el icono de cámara para cambiarla
-            </p>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs text-violet-600 hover:underline dark:text-violet-400"
+            >
+              {uploading ? "Subiendo..." : "Cambiar foto"}
+            </button>
           </div>
         </div>
 
@@ -159,6 +234,20 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Other options */}
+      <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
+        <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Otros
+        </h2>
+        <button
+          onClick={handleResetOnboarding}
+          className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+        >
+          <RotateCcw className="h-4 w-4" />
+          Repetir onboarding
+        </button>
       </div>
 
       {/* Save */}

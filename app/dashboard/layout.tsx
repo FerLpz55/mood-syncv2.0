@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAppStore } from "@/lib/store";
 import Sidebar from "@/components/layout/Sidebar";
+import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
+import VoiceAssistant from "@/components/VoiceAssistant";
+import { CrisisButton } from "@/components/CrisisButton";
 import type { Profile } from "@/types";
 
 export default function DashboardLayout({
@@ -11,8 +14,9 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { setProfile } = useAppStore();
+  const { profile, setProfile, onboardingComplete, setOnboardingComplete } = useAppStore();
   const [loading, setLoading] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -37,6 +41,13 @@ export default function DashboardLayout({
     loadProfile();
   }, [setProfile]);
 
+  // Show onboarding for patients who haven't completed it
+  useEffect(() => {
+    if (!loading && profile && profile.role === "patient" && !onboardingComplete) {
+      setShowOnboarding(true);
+    }
+  }, [loading, profile, onboardingComplete]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
@@ -50,14 +61,34 @@ export default function DashboardLayout({
     );
   }
 
+  const isPatient = profile?.role === "patient";
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      {/* Onboarding overlay */}
+      {showOnboarding && (
+        <OnboardingFlow
+          onComplete={() => {
+            setOnboardingComplete(true);
+            setShowOnboarding(false);
+          }}
+        />
+      )}
+
       <Sidebar />
       <main className="lg:pl-64">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 pt-16 lg:pt-6">
           {children}
         </div>
       </main>
+
+      {/* Floating components for patients */}
+      {isPatient && (
+        <>
+          <CrisisButton />
+          <VoiceAssistant />
+        </>
+      )}
     </div>
   );
 }
