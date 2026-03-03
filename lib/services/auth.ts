@@ -58,11 +58,13 @@ export async function getAllPatients(): Promise<Profile[]> {
 
 export async function signUp(email: string, password: string, fullName: string) {
   const supabase = await createClient();
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://mood-sync-theta.vercel.app";
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { full_name: fullName },
+      emailRedirectTo: `${siteUrl}/auth/callback`,
     },
   });
 

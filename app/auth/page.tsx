@@ -29,6 +29,9 @@ export default function AuthPage() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
     });
     if (error) alert(error.message);
     else alert('Revisa tu correo para confirmar tu cuenta');
