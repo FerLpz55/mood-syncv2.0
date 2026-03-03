@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Play, Pause, SkipBack, Volume2 } from "lucide-react";
+import { ArrowLeft, Play, Pause, SkipBack, SkipForward, Volume2, Music } from "lucide-react";
 import Link from "next/link";
 
 // Default songs — admin can manage these via the admin panel
@@ -10,8 +10,19 @@ const DEFAULT_SONGS = [
     id: "1",
     title: "Calma Interior",
     artist: "MoodSync",
-    // Using a royalty-free relaxation audio URL placeholder
     url: "/audio/calm.mp3",
+  },
+  {
+    id: "2",
+    title: "Reyna de Mi Vida",
+    artist: "MoodSync",
+    url: "/audio/Reyna%20de%20Mi%20Vida.mp3",
+  },
+  {
+    id: "3",
+    title: "Meditación Suave",
+    artist: "MoodSync",
+    url: "/audio/meditation.mp3",
   },
 ];
 
@@ -33,7 +44,7 @@ export default function MusicActivity() {
       setProgress(audio.duration ? (audio.currentTime / audio.duration) * 100 : 0);
     };
     const handleLoadedMetadata = () => setDuration(audio.duration);
-    const handleEnded = () => { setIsPlaying(false); setProgress(0); setCurrentTime(0); };
+    const handleEnded = () => { setIsPlaying(false); setProgress(0); setCurrentTime(0); nextSong(); };
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
     audio.addEventListener("loadedmetadata", handleLoadedMetadata);
@@ -69,6 +80,29 @@ export default function MusicActivity() {
     const x = e.clientX - rect.left;
     const pct = x / rect.width;
     audioRef.current.currentTime = pct * duration;
+  }
+
+  function changeSong(song: typeof DEFAULT_SONGS[number]) {
+    setCurrentSong(song);
+    setIsPlaying(false);
+    setProgress(0);
+    setCurrentTime(0);
+    // Auto-play after switching
+    setTimeout(() => {
+      if (audioRef.current) {
+        audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      }
+    }, 100);
+  }
+
+  function nextSong() {
+    const idx = songs.findIndex((s) => s.id === currentSong.id);
+    changeSong(songs[(idx + 1) % songs.length]);
+  }
+
+  function prevSong() {
+    const idx = songs.findIndex((s) => s.id === currentSong.id);
+    changeSong(songs[(idx - 1 + songs.length) % songs.length]);
   }
 
   function formatTime(s: number) {
@@ -134,7 +168,7 @@ export default function MusicActivity() {
             {/* Controls */}
             <div className="mt-6 flex items-center gap-4">
               <button
-                onClick={restart}
+                onClick={prevSong}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
               >
                 <SkipBack className="h-4 w-4" />
@@ -149,7 +183,12 @@ export default function MusicActivity() {
                   <Play className="ml-0.5 h-6 w-6" />
                 )}
               </button>
-              <div className="h-10 w-10" /> {/* Spacer for symmetry */}
+              <button
+                onClick={nextSong}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+              >
+                <SkipForward className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>
@@ -159,6 +198,50 @@ export default function MusicActivity() {
         <p className="text-sm text-violet-700 dark:text-violet-300">
           💜 Cierra los ojos, respira profundo y deja que la música te acompañe.
         </p>
+      </div>
+
+      {/* Song list */}
+      <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-800">
+        <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">
+          Lista de reproducción
+        </h3>
+        <div className="space-y-1">
+          {songs.map((song) => (
+            <button
+              key={song.id}
+              onClick={() => changeSong(song)}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                currentSong.id === song.id
+                  ? "bg-violet-50 dark:bg-violet-950/30"
+                  : "hover:bg-gray-50 dark:hover:bg-gray-700/50"
+              }`}
+            >
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                  currentSong.id === song.id
+                    ? "bg-violet-500 text-white"
+                    : "bg-gray-100 text-gray-400 dark:bg-gray-700"
+                }`}
+              >
+                {currentSong.id === song.id && isPlaying ? (
+                  <Volume2 className="h-4 w-4 animate-pulse" />
+                ) : (
+                  <Music className="h-4 w-4" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-medium ${
+                  currentSong.id === song.id
+                    ? "text-violet-700 dark:text-violet-300"
+                    : "text-gray-700 dark:text-gray-300"
+                }`}>
+                  {song.title}
+                </p>
+                <p className="text-xs text-gray-400">{song.artist}</p>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

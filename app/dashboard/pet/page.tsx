@@ -86,14 +86,10 @@ export default function SharedPetPage() {
     setPetFace(happyFaces[Math.floor(Math.random() * happyFaces.length)]);
 
     try {
-      await fetch("/api/activities", {
-        method: "POST",
+      await fetch("/api/pet", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recommendation_id: null,
-          activity_type: action,
-          completed: true,
-        }),
+        body: JSON.stringify({ action }),
       });
       // Reload pet to get updated happiness
       await loadPet();

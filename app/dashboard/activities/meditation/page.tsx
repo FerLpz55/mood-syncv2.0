@@ -42,10 +42,12 @@ export default function MeditationActivity() {
         audio.onended = () => setIsSpeaking(false);
         await audio.play();
       } else {
-        setIsSpeaking(false);
+        // TTS unavailable — continue with text-only mode
+        setTimeout(() => setIsSpeaking(false), 3000);
       }
     } catch {
-      setIsSpeaking(false);
+      // TTS failed — continue with text-only mode
+      setTimeout(() => setIsSpeaking(false), 3000);
     }
   }, []);
 

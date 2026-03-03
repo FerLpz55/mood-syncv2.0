@@ -23,27 +23,40 @@ const CONVERSATION_FLOW = [
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+type ChatMessage = {
+  role: "assistant" | "user";
+  text: string;
+};
+
 export default function CheckInPage() {
   const [phase, setPhase] = useState<"chat" | "analyzing" | "result">("chat");
   const [conversationStep, setConversationStep] = useState(0);
-  const [userMessages, setUserMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { role: "assistant", text: CONVERSATION_FLOW[0] },
+  ]);
+  const [userInputCount, setUserInputCount] = useState(0);
   const [isListening, setIsListening] = useState(false);
-  const [orbScale, setOrbScale] = useState(1);
-  const [orbPulse, setOrbPulse] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const [inputText, setInputText] = useState("");
   const [result, setResult] = useState<{
     checkIn: CheckIn;
     recommendations: Recommendation[];
   } | null>(null);
   const recognitionRef = useRef<any>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const conversationStepRef = useRef(conversationStep);
   conversationStepRef.current = conversationStep;
 
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, phase]);
+
   // Setup speech recognition
   useEffect(() => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SR =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
     if (SR) {
       const recognition = new SR();
       recognition.lang = "es-MX";
@@ -61,110 +74,72 @@ export default function CheckInPage() {
     }
   }, []);
 
-  // Speak the assistant's message via TTS
-  const speakAssistant = useCallback(async (text: string) => {
-    setIsSpeaking(true);
-    setOrbPulse(true);
-    try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        try {
-          const ctx = new AudioContext();
-          const source = ctx.createMediaElementSource(audio);
-          const analyser = ctx.createAnalyser();
-          source.connect(analyser);
-          analyser.connect(ctx.destination);
-          analyser.fftSize = 256;
-          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+  const handleUserInput = useCallback(
+    async (text: string) => {
+      if (!text.trim()) return;
 
-          function animateOrb() {
-            analyser.getByteFrequencyData(dataArray);
-            const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-            setOrbScale(1 + (avg / 256) * 0.3);
-            if (!audio.paused) requestAnimationFrame(animateOrb);
-          }
+      const newUserCount = userInputCount + 1;
+      setUserInputCount(newUserCount);
+      setInputText("");
 
-          audio.onplay = () => animateOrb();
-          audio.onended = () => {
-            setIsSpeaking(false);
-            setOrbPulse(false);
-            setOrbScale(1);
-            ctx.close();
-          };
-        } catch {
-          audio.onended = () => {
-            setIsSpeaking(false);
-            setOrbPulse(false);
-            setOrbScale(1);
-          };
-        }
-        await audio.play();
+      // Add user message
+      setMessages((prev) => [...prev, { role: "user", text }]);
+
+      const nextStep = conversationStepRef.current + 1;
+
+      if (nextStep < CONVERSATION_FLOW.length - 1) {
+        setConversationStep(nextStep);
+        // Add assistant response after a short delay
+        setTimeout(() => {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", text: CONVERSATION_FLOW[nextStep] },
+          ]);
+        }, 800);
       } else {
-        setIsSpeaking(false);
-        setOrbPulse(false);
+        // Last step — analyze
+        setConversationStep(nextStep);
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            text: CONVERSATION_FLOW[CONVERSATION_FLOW.length - 1],
+          },
+        ]);
+        setPhase("analyzing");
+
+        try {
+          // Collect all user messages
+          const allUserMessages = [
+            ...messages.filter((m) => m.role === "user").map((m) => m.text),
+            text,
+          ];
+          const fullText = allUserMessages.join(". ");
+
+          const checkInRes = await fetch("/api/checkin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: fullText, source: "voice" }),
+          });
+          const checkInData = await checkInRes.json();
+
+          const recsRes = await fetch(
+            `/api/recommendations?emotion=${checkInData.checkIn.emotion}`
+          );
+          const recsData = await recsRes.json();
+
+          setResult({
+            checkIn: checkInData.checkIn,
+            recommendations: recsData.recommendations,
+          });
+          setPhase("result");
+        } catch {
+          setPhase("chat");
+        }
       }
-    } catch {
-      setIsSpeaking(false);
-      setOrbPulse(false);
-    }
-  }, []);
-
-  // Speak first message on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      speakAssistant(CONVERSATION_FLOW[0]);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [speakAssistant]);
-
-  async function handleUserInput(text: string) {
-    if (!text.trim()) return;
-
-    const newMessages = [...userMessages, text];
-    setUserMessages(newMessages);
-    setInputText("");
-
-    const nextStep = conversationStepRef.current + 1;
-
-    if (nextStep < CONVERSATION_FLOW.length - 1) {
-      setConversationStep(nextStep);
-      setTimeout(() => speakAssistant(CONVERSATION_FLOW[nextStep]), 800);
-    } else {
-      setConversationStep(nextStep);
-      speakAssistant(CONVERSATION_FLOW[CONVERSATION_FLOW.length - 1]);
-      setPhase("analyzing");
-
-      try {
-        const fullText = newMessages.join(". ");
-        const checkInRes = await fetch("/api/checkin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: fullText, source: "voice" }),
-        });
-        const checkInData = await checkInRes.json();
-
-        const recsRes = await fetch(
-          `/api/recommendations?emotion=${checkInData.checkIn.emotion}`
-        );
-        const recsData = await recsRes.json();
-
-        setResult({
-          checkIn: checkInData.checkIn,
-          recommendations: recsData.recommendations,
-        });
-        setPhase("result");
-      } catch {
-        setPhase("chat");
-      }
-    }
-  }
+    },
+    [messages, userInputCount]
+  );
 
   function toggleListening() {
     if (!recognitionRef.current) return;
@@ -180,10 +155,10 @@ export default function CheckInPage() {
   function reset() {
     setPhase("chat");
     setConversationStep(0);
-    setUserMessages([]);
+    setMessages([{ role: "assistant", text: CONVERSATION_FLOW[0] }]);
+    setUserInputCount(0);
     setResult(null);
     setInputText("");
-    setTimeout(() => speakAssistant(CONVERSATION_FLOW[0]), 500);
   }
 
   // Result view
@@ -230,7 +205,9 @@ export default function CheckInPage() {
                     <p className="text-sm font-medium text-gray-900 dark:text-white">
                       {rec.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-gray-500">{rec.duration_minutes} min</p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {rec.duration_minutes} min
+                    </p>
                   </div>
                 </button>
               ))}
@@ -249,111 +226,106 @@ export default function CheckInPage() {
     );
   }
 
-  // Chat view with orb
+  // Chat bubble view
   return (
-    <div className="flex flex-col items-center space-y-8 py-8">
-      <div>
-        <h1 className="text-center text-2xl font-bold text-gray-900 dark:text-white">
+    <div className="flex h-[calc(100vh-10rem)] flex-col">
+      {/* Header */}
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Check-in Emocional
         </h1>
-        <p className="mt-1 text-center text-sm text-gray-500 dark:text-gray-400">
-          Habla conmigo. Estoy escuchando.
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Cuéntame cómo te sientes hoy.
         </p>
       </div>
 
-      {/* Celestial Orb */}
-      <div className="relative flex items-center justify-center py-8">
-        <div
-          className="absolute h-56 w-56 rounded-full bg-gradient-to-br from-violet-400/20 to-rose-400/20 blur-xl transition-all duration-700"
-          style={{ transform: `scale(${orbScale * 1.2})` }}
-        />
-        <div
-          className="absolute h-44 w-44 rounded-full bg-gradient-to-br from-indigo-400/30 to-purple-400/30 blur-md transition-all duration-500"
-          style={{ transform: `scale(${orbScale * 1.1})` }}
-        />
-        <div
-          className={`relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-purple-600 shadow-2xl shadow-violet-300 dark:shadow-violet-900/50 transition-all duration-300 ${
-            orbPulse ? "" : "animate-pulse"
-          }`}
-          style={{ transform: `scale(${orbScale})` }}
-        >
-          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-white/20 via-transparent to-white/10" />
-          <div className="text-center text-white">
-            {isSpeaking ? (
-              <div className="flex flex-col items-center gap-1">
-                <div className="flex gap-1">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="h-4 w-1 rounded-full bg-white/80 animate-bounce"
-                      style={{ animationDelay: `${i * 0.1}s` }}
-                    />
-                  ))}
+      {/* Messages area */}
+      <div className="flex-1 overflow-y-auto rounded-2xl bg-gray-50 p-4 dark:bg-gray-900/50">
+        <div className="space-y-3">
+          {messages.map((msg, i) => (
+            <div
+              key={i}
+              className={`flex ${
+                msg.role === "user" ? "justify-end" : "justify-start"
+              }`}
+            >
+              {msg.role === "assistant" && (
+                <div className="mr-2 mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-purple-600">
+                  <Sparkles className="h-4 w-4 text-white" />
                 </div>
-                <span className="text-xs opacity-80">Hablando...</span>
-              </div>
-            ) : isListening ? (
-              <div className="flex flex-col items-center gap-1">
-                <MicOff className="h-6 w-6 animate-pulse" />
-                <span className="text-xs opacity-80">Escuchando...</span>
-              </div>
-            ) : phase === "analyzing" ? (
-              <div className="flex flex-col items-center gap-1">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                <span className="text-xs opacity-80">Analizando...</span>
-              </div>
-            ) : (
-              <span className="text-xs opacity-80">Listo</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Current assistant message */}
-      <div className="max-w-md text-center">
-        <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
-          {CONVERSATION_FLOW[Math.min(conversationStep, CONVERSATION_FLOW.length - 1)]}
-        </p>
-      </div>
-
-      {/* User messages so far */}
-      {userMessages.length > 0 && (
-        <div className="w-full max-w-md space-y-2">
-          {userMessages.map((msg, i) => (
-            <div key={i} className="flex justify-end">
-              <div className="rounded-2xl bg-violet-500 px-4 py-2.5 text-sm text-white max-w-[80%]">
-                {msg}
+              )}
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  msg.role === "user"
+                    ? "bg-violet-500 text-white rounded-br-md"
+                    : "bg-white text-gray-800 shadow-sm dark:bg-gray-800 dark:text-gray-200 rounded-bl-md"
+                }`}
+              >
+                {msg.text}
               </div>
             </div>
           ))}
+
+          {/* Analyzing indicator */}
+          {phase === "analyzing" && (
+            <div className="flex justify-start">
+              <div className="mr-2 mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-purple-600">
+                <Sparkles className="h-4 w-4 text-white" />
+              </div>
+              <div className="rounded-2xl rounded-bl-md bg-white px-4 py-3 shadow-sm dark:bg-gray-800">
+                <div className="flex items-center gap-1.5">
+                  <div className="h-2 w-2 animate-bounce rounded-full bg-violet-400" />
+                  <div
+                    className="h-2 w-2 animate-bounce rounded-full bg-violet-400"
+                    style={{ animationDelay: "0.15s" }}
+                  />
+                  <div
+                    className="h-2 w-2 animate-bounce rounded-full bg-violet-400"
+                    style={{ animationDelay: "0.3s" }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
         </div>
-      )}
+      </div>
 
       {/* Input area */}
-      {phase === "chat" && !isSpeaking && (
-        <div className="w-full max-w-md">
-          <div className="flex items-center gap-2 rounded-2xl bg-white p-2 shadow-lg dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+      {phase === "chat" && (
+        <div className="mt-3">
+          <div className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <button
               onClick={toggleListening}
-              className={`flex h-12 w-12 items-center justify-center rounded-xl transition-all ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all ${
                 isListening
                   ? "bg-red-100 text-red-600 animate-pulse dark:bg-red-900/30"
-                  : "bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-900/30"
+                  : "bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-900/30 dark:text-violet-400"
               }`}
+              title={isListening ? "Detener" : "Hablar"}
             >
-              {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              {isListening ? (
+                <MicOff className="h-5 w-5" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
             </button>
             <input
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleUserInput(inputText)}
-              placeholder="Escribe o habla..."
-              className="flex-1 bg-transparent px-2 text-sm text-gray-800 focus:outline-none dark:text-gray-200"
+              onKeyDown={(e) =>
+                e.key === "Enter" && handleUserInput(inputText)
+              }
+              placeholder={
+                isListening ? "Escuchando..." : "Escribe o habla..."
+              }
+              className="min-w-0 flex-1 bg-transparent px-2 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none dark:text-gray-200"
             />
             <button
               onClick={() => handleUserInput(inputText)}
               disabled={!inputText.trim()}
-              className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r from-violet-500 to-rose-500 text-white transition-all hover:shadow-lg disabled:opacity-50"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-violet-500 to-rose-500 text-white transition-all hover:shadow-md disabled:opacity-40"
             >
               <Send className="h-5 w-5" />
             </button>

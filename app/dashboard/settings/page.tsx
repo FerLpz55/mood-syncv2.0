@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useAppStore } from "@/lib/store";
+import { useTranslation } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import {
   Moon,
@@ -18,6 +19,7 @@ import {
 
 export default function SettingsPage() {
   const { profile, setProfile, theme, setTheme, language, setLanguage } = useAppStore();
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -105,9 +107,9 @@ export default function SettingsPage() {
   }
 
   const themeOptions = [
-    { value: "light" as const, label: "Claro", icon: Sun },
-    { value: "dark" as const, label: "Oscuro", icon: Moon },
-    { value: "system" as const, label: "Sistema", icon: Monitor },
+    { value: "light" as const, label: t("settings.theme.light"), icon: Sun },
+    { value: "dark" as const, label: t("settings.theme.dark"), icon: Moon },
+    { value: "system" as const, label: t("settings.theme.system"), icon: Monitor },
   ];
 
   const languageOptions = [
@@ -126,17 +128,17 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Ajustes
+          {t("settings.title")}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Personaliza tu experiencia en MoodSync.
+          {t("settings.subtitle")}
         </p>
       </div>
 
       {/* Profile */}
       <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
         <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
-          Perfil
+          {t("settings.profile")}
         </h2>
 
         <div className="mb-6 flex items-center gap-4">
@@ -175,13 +177,13 @@ export default function SettingsPage() {
           </div>
           <div>
             <p className="text-sm font-medium text-gray-900 dark:text-white">
-              Foto de perfil
+              {t("settings.profilePhoto")}
             </p>
             <button
               onClick={() => fileInputRef.current?.click()}
               className="text-xs text-violet-600 hover:underline dark:text-violet-400"
             >
-              {uploading ? "Subiendo..." : "Cambiar foto"}
+              {uploading ? t("settings.uploading") : t("settings.changePhoto")}
             </button>
           </div>
         </div>
@@ -189,7 +191,7 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Nombre
+              {t("settings.name")}
             </label>
             <input
               type="text"
@@ -201,7 +203,7 @@ export default function SettingsPage() {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Correo electrónico
+              {t("settings.email")}
             </label>
             <input
               type="email"
@@ -216,7 +218,7 @@ export default function SettingsPage() {
       {/* Theme */}
       <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
         <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
-          Apariencia
+          {t("settings.appearance")}
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {themeOptions.map((opt) => (
@@ -253,7 +255,7 @@ export default function SettingsPage() {
       {/* Language */}
       <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
         <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
-          Idioma
+          {t("settings.language")}
         </h2>
         <div className="relative">
           <Globe className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -263,7 +265,7 @@ export default function SettingsPage() {
             className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-10 text-sm text-gray-900 transition-colors focus:border-violet-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-violet-500 dark:focus:ring-violet-900"
           >
             {languageOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
+              <option key={opt.value} value={opt.value} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
                 {opt.flag}  {opt.label}
               </option>
             ))}
@@ -275,14 +277,14 @@ export default function SettingsPage() {
       {/* Other options */}
       <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
         <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
-          Otros
+          {t("settings.other")}
         </h2>
         <button
           onClick={handleResetOnboarding}
           className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           <RotateCcw className="h-4 w-4" />
-          Repetir onboarding
+          {t("settings.resetOnboarding")}
         </button>
       </div>
 
@@ -300,10 +302,10 @@ export default function SettingsPage() {
         ) : saved ? (
           <>
             <Check className="h-4 w-4" />
-            ¡Guardado!
+            {t("common.saved")}
           </>
         ) : (
-          "Guardar cambios"
+          t("common.save")
         )}
       </button>
     </div>

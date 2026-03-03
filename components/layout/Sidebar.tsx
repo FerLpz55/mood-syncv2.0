@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAppStore } from "@/lib/store";
+import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   Heart,
@@ -17,32 +18,32 @@ import {
   Users,
   LogOut,
   Menu,
-  X,
 } from "lucide-react";
 
-const patientNav = [
-  { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
-  { href: "/dashboard/checkin", label: "Check-in", icon: MessageSquare },
-  { href: "/dashboard/activities", label: "Actividades", icon: Lightbulb },
-  { href: "/dashboard/pet", label: "Mascota", icon: PawPrint },
-  { href: "/dashboard/history", label: "Historial", icon: BarChart3 },
-  { href: "/dashboard/notifications", label: "Notificaciones", icon: Bell },
-  { href: "/dashboard/settings", label: "Ajustes", icon: Settings },
+const patientNavKeys = [
+  { href: "/dashboard", key: "sidebar.home", icon: LayoutDashboard },
+  { href: "/dashboard/checkin", key: "sidebar.checkin", icon: MessageSquare },
+  { href: "/dashboard/activities", key: "sidebar.activities", icon: Lightbulb },
+  { href: "/dashboard/pet", key: "sidebar.pet", icon: PawPrint },
+  { href: "/dashboard/history", key: "sidebar.history", icon: BarChart3 },
+  { href: "/dashboard/notifications", key: "sidebar.notifications", icon: Bell },
+  { href: "/dashboard/settings", key: "sidebar.settings", icon: Settings },
 ];
 
-const adminNav = [
-  { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
-  { href: "/dashboard/patients", label: "Pacientes", icon: Users },
-  { href: "/dashboard/stats", label: "Estadísticas", icon: BarChart3 },
-  { href: "/dashboard/settings", label: "Ajustes", icon: Settings },
+const adminNavKeys = [
+  { href: "/dashboard", key: "sidebar.panel", icon: LayoutDashboard },
+  { href: "/dashboard/patients", key: "sidebar.patients", icon: Users },
+  { href: "/dashboard/stats", key: "sidebar.stats", icon: BarChart3 },
+  { href: "/dashboard/settings", key: "sidebar.settings", icon: Settings },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, sidebarOpen, setSidebarOpen } = useAppStore();
+  const { t } = useTranslation();
   const isAdmin = profile?.role === "admin";
-  const nav = isAdmin ? adminNav : patientNav;
+  const nav = isAdmin ? adminNavKeys : patientNavKeys;
 
   async function handleLogout() {
     const supabase = createClient();
@@ -53,17 +54,15 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile toggle */}
-      <button
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="fixed left-4 top-4 z-50 rounded-xl bg-white p-2 shadow-lg lg:hidden dark:bg-gray-800"
-      >
-        {sidebarOpen ? (
-          <X className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-        ) : (
+      {/* Mobile toggle — only visible when sidebar is closed */}
+      {!sidebarOpen && (
+        <button
+          onClick={() => setSidebarOpen(true)}
+          className="fixed left-4 top-4 z-50 rounded-xl bg-white p-2 shadow-lg lg:hidden dark:bg-gray-800"
+        >
           <Menu className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-        )}
-      </button>
+        </button>
+      )}
 
       {/* Overlay */}
       {sidebarOpen && (
@@ -90,7 +89,7 @@ export default function Sidebar() {
               MoodSync
             </h1>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {isAdmin ? "Administrador" : "Paciente"}
+              {isAdmin ? t("sidebar.admin") : t("sidebar.patient")}
             </p>
           </div>
         </div>
@@ -114,7 +113,7 @@ export default function Sidebar() {
                 )}
               >
                 <item.icon className="h-5 w-5" />
-                {item.label}
+                {t(item.key)}
               </Link>
             );
           })}
@@ -128,7 +127,7 @@ export default function Sidebar() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
-                {profile?.full_name ?? "Usuario"}
+                {profile?.full_name ?? t("sidebar.user")}
               </p>
               <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                 {profile?.email ?? ""}
@@ -140,7 +139,7 @@ export default function Sidebar() {
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
           >
             <LogOut className="h-4 w-4" />
-            Cerrar sesión
+            {t("sidebar.logout")}
           </button>
         </div>
       </aside>

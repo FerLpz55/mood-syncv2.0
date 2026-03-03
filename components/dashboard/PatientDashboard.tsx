@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAppStore } from "@/lib/store";
+import { useTranslation } from "@/lib/i18n";
 import Link from "next/link";
 import {
   MessageSquare,
@@ -24,6 +25,7 @@ const EMOTION_COLORS: Record<string, string> = {
 
 export default function PatientDashboard() {
   const profile = useAppStore((s) => s.profile);
+  const { t, te, language } = useTranslation();
   const [todayCheckIn, setTodayCheckIn] = useState<CheckIn | null>(null);
   const [recentCheckIns, setRecentCheckIns] = useState<CheckIn[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,19 +53,19 @@ export default function PatientDashboard() {
     loadData();
   }, []);
 
-  const greeting = getGreeting();
+  const greeting = getGreeting(t);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          {greeting}, {profile?.full_name?.split(" ")[0] ?? "amigo"} 👋
+          {greeting}, {profile?.full_name?.split(" ")[0] ?? t("common.friend")} 👋
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {todayCheckIn
-            ? `Tu estado de ánimo hoy: ${todayCheckIn.emoji} ${todayCheckIn.emotion}`
-            : "¿Cómo te sientes hoy? Haz tu check-in diario."}
+            ? `${t("dashboard.mood.today")} ${todayCheckIn.emoji} ${te(todayCheckIn.emotion)}`
+            : t("dashboard.mood.prompt")}
         </p>
       </div>
 
@@ -72,29 +74,29 @@ export default function PatientDashboard() {
         <QuickAction
           href="/dashboard/checkin"
           icon={<MessageSquare className="h-6 w-6" />}
-          title="Check-in"
-          description="Registra tu estado de ánimo"
+          title={t("dashboard.quick.checkin")}
+          description={t("dashboard.quick.checkin.desc")}
           color="from-violet-500 to-purple-600"
         />
         <QuickAction
           href="/dashboard/recommendations"
           icon={<Lightbulb className="h-6 w-6" />}
-          title="Actividades"
-          description="Recomendaciones para ti"
+          title={t("dashboard.quick.activities")}
+          description={t("dashboard.quick.activities.desc")}
           color="from-amber-500 to-orange-600"
         />
         <QuickAction
           href="/dashboard/pet"
           icon={<PawPrint className="h-6 w-6" />}
-          title="Mascota"
-          description="Tu compañero compartido"
+          title={t("dashboard.quick.pet")}
+          description={t("dashboard.quick.pet.desc")}
           color="from-pink-500 to-rose-600"
         />
         <QuickAction
           href="/dashboard/history"
           icon={<TrendingUp className="h-6 w-6" />}
-          title="Historial"
-          description="Visualiza tu progreso"
+          title={t("dashboard.quick.history")}
+          description={t("dashboard.quick.history.desc")}
           color="from-teal-500 to-cyan-600"
         />
       </div>
@@ -103,7 +105,7 @@ export default function PatientDashboard() {
       {!loading && recentCheckIns.length > 0 && (
         <div className="rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-800">
           <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-            Últimos estados de ánimo
+            {t("dashboard.recent.title")}
           </h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
             {recentCheckIns.map((c) => (
@@ -113,7 +115,7 @@ export default function PatientDashboard() {
               >
                 <span className="text-2xl">{c.emoji}</span>
                 <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {new Date(c.created_at).toLocaleDateString("es-MX", {
+                  {new Date(c.created_at).toLocaleDateString(language === "es" ? "es-MX" : language, {
                     weekday: "short",
                   })}
                 </span>
@@ -133,17 +135,16 @@ export default function PatientDashboard() {
         <div className="flex flex-col items-center justify-center rounded-2xl bg-white py-16 dark:bg-gray-800">
           <Sun className="mb-4 h-16 w-16 text-amber-400" />
           <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-            ¡Bienvenido a MoodSync!
+            {t("dashboard.welcome.title")}
           </h3>
           <p className="mb-6 max-w-sm text-center text-sm text-gray-500 dark:text-gray-400">
-            Comienza registrando cómo te sientes hoy. Tu bienestar emocional
-            importa.
+            {t("dashboard.welcome.message")}
           </p>
           <Link
             href="/dashboard/checkin"
             className="rounded-xl bg-gradient-to-r from-violet-500 to-rose-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:shadow-xl"
           >
-            Hacer mi primer Check-in
+            {t("dashboard.welcome.cta")}
           </Link>
         </div>
       )}
@@ -186,9 +187,9 @@ function QuickAction({
   );
 }
 
-function getGreeting(): string {
+function getGreeting(t: (key: string) => string): string {
   const h = new Date().getHours();
-  if (h < 12) return "Buenos días";
-  if (h < 18) return "Buenas tardes";
-  return "Buenas noches";
+  if (h < 12) return t("dashboard.greeting.morning");
+  if (h < 18) return t("dashboard.greeting.afternoon");
+  return t("dashboard.greeting.evening");
 }

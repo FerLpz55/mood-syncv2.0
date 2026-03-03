@@ -103,9 +103,9 @@ export default function HistoryPage() {
           onChange={(e) => setDays(Number(e.target.value))}
           className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white"
         >
-          <option value={7}>7 días</option>
-          <option value={14}>14 días</option>
-          <option value={30}>30 días</option>
+          <option value={7} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">7 días</option>
+          <option value={14} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">14 días</option>
+          <option value={30} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">30 días</option>
         </select>
       </div>
 

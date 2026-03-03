@@ -20,7 +20,10 @@ export async function createSharedPet(
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("[createSharedPet]", error.message, error.code, error.details);
+    throw new Error(`No se pudo crear la mascota: ${error.message}`);
+  }
   return data as SharedPet;
 }
 
