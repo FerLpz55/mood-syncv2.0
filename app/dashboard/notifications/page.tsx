@@ -1,49 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAppStore } from "@/lib/store";
-import { Bell, Check, Trash2 } from "lucide-react";
+import { Bell, Check, Trash2, Loader } from "lucide-react";
 import { timeAgo } from "@/lib/utils";
 import type { AppNotification } from "@/types";
-
-const MOCK_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: "n1",
-    user_id: "",
-    title: "¡Hora de tu check-in!",
-    message: "Recuerda registrar cómo te sientes hoy. Tu bienestar importa.",
-    read: false,
-    type: "reminder",
-    created_at: new Date(Date.now() - 3600000).toISOString(),
-  },
-  {
-    id: "n2",
-    user_id: "",
-    title: "Tu mascota te extraña",
-    message: "No has completado actividades hoy. ¡Tu mascota se pondrá triste!",
-    read: false,
-    type: "pet",
-    created_at: new Date(Date.now() - 7200000).toISOString(),
-  },
-  {
-    id: "n3",
-    user_id: "",
-    title: "Nueva recomendación",
-    message: "Basado en tu estado reciente, te sugerimos una meditación guiada.",
-    read: true,
-    type: "recommendation",
-    created_at: new Date(Date.now() - 86400000).toISOString(),
-  },
-  {
-    id: "n4",
-    user_id: "",
-    title: "¡Gran progreso!",
-    message: "Has completado 5 check-ins consecutivos. ¡Sigue así!",
-    read: true,
-    type: "system",
-    created_at: new Date(Date.now() - 172800000).toISOString(),
-  },
-];
 
 const TYPE_ICONS: Record<string, string> = {
   reminder: "⏰",
@@ -54,22 +15,88 @@ const TYPE_ICONS: Record<string, string> = {
 };
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] =
-    useState<AppNotification[]>(MOCK_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  function markAsRead(id: string) {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  // Traer notificaciones desde el backend (controladas por el servidor)
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  async function fetchNotifications() {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await fetch("/api/notifications");
+
+      if (!res.ok) {
+        throw new Error("Error al cargar notificaciones");
+      }
+
+      const data = await res.json();
+      setNotifications(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function markAllRead() {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  async function markAsRead(id: string) {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationId: id, action: "read" }),
+      });
+
+      if (!res.ok) throw new Error("Error al marcar como leída");
+
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      );
+    } catch (err) {
+      console.error(err);
+    }
   }
 
-  function removeNotification(id: string) {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  async function markAllRead() {
+    try {
+      const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+
+      await Promise.all(
+        unreadIds.map((id) =>
+          fetch("/api/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notificationId: id, action: "read" }),
+          })
+        )
+      );
+
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch (err) {
+      console.error(err);
+    }
   }
+
+  async function removeNotification(id: string) {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationId: id, action: "delete" }),
+      });
+
+      if (!res.ok) throw new Error("Error al eliminar");
+
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -81,12 +108,14 @@ export default function NotificationsPage() {
             Notificaciones
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {unreadCount > 0
-              ? `${unreadCount} sin leer`
-              : "Todo al día"}
+            {loading
+              ? "Cargando..."
+              : unreadCount > 0
+                ? `${unreadCount} sin leer`
+                : "Todo al día"}
           </p>
         </div>
-        {unreadCount > 0 && (
+        {unreadCount > 0 && !loading && (
           <button
             onClick={markAllRead}
             className="flex items-center gap-1.5 rounded-lg bg-violet-100 px-3 py-2 text-xs font-medium text-violet-700 transition-colors hover:bg-violet-200 dark:bg-violet-900/30 dark:text-violet-400"
@@ -97,7 +126,22 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      {notifications.length === 0 ? (
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/20">
+          <p className="text-sm text-red-700 dark:text-red-400">
+            Error: {error}
+          </p>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl bg-white py-16 dark:bg-gray-800">
+          <Loader className="mb-4 h-12 w-12 animate-spin text-gray-300 dark:text-gray-600" />
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Cargando notificaciones...
+          </p>
+        </div>
+      ) : notifications.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl bg-white py-16 dark:bg-gray-800">
           <Bell className="mb-4 h-12 w-12 text-gray-300 dark:text-gray-600" />
           <p className="text-sm text-gray-500 dark:text-gray-400">
