@@ -36,7 +36,7 @@ export async function joinSharedPet(
 ): Promise<SharedPet> {
   const supabase = client ?? await createClient();
 
-  // Find the pet by invite code
+  // Find the pet by invite codeg
   const { data: pet, error: findError } = await supabase
     .from("shared_pets")
     .select("*")
